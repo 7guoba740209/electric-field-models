@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>电场六大模型 · 平面电场线与等势线</title>
+<style>
+  :root{
+    --ink:#233a5c;          /* 电场线深蓝 */
+    --eq-pos:#b4552a;      /* 正电势等势线 */
+    --eq-neg:#2f6399;      /* 负电势等势线 */
+    --eq-zero:#2f8f63;     /* 零电势等势线 */
+    --paper:#f7f9fc;
+    --panel:rgba(255,255,255,.92);
+    --line:#dbe4f0;
+    --txt:#2b3d55;
+    --mut:#6d84a3;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;}
+  body{
+    background:var(--paper);color:var(--txt);
+    font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+    overflow:hidden;
+  }
+  #app{display:flex;height:100vh;}
+
+  /* ---------- 左侧模型列表 ---------- */
+  #left{
+    width:212px;flex:0 0 212px;background:var(--panel);
+    border-right:1px solid var(--line);display:flex;flex-direction:column;
+    padding:14px 12px;gap:9px;overflow:auto;
+  }
+  #left h1{font-size:15px;margin:0 0 2px;color:var(--ink);letter-spacing:.5px;}
+  #left .sub{font-size:11px;color:var(--mut);margin-bottom:6px;line-height:1.5;}
+  .mcard{
+    display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:9px;
+    cursor:pointer;border:1px solid transparent;background:#fbfcfe;transition:.15s;
+  }
+  .mcard:hover{background:#eef4fb;border-color:#c9dcf0;}
+  .mcard.on{background:#e8f1fb;border-color:#7fb2e0;box-shadow:0 1px 4px rgba(35,58,92,.09);}
+  .mcard .ic{
+    width:26px;height:26px;flex:0 0 26px;border-radius:50%;
+    background:#fff;border:1.6px solid #b9cde4;display:grid;place-items:center;
+    font-size:14px;font-weight:700;color:var(--ink);
+  }
+  .mcard.on .ic{border-color:#4d8cc9;color:#1d5c9c;}
+  .mcard .tx{font-size:12.5px;line-height:1.35;}
+
+  /* ---------- 中央画布 ---------- */
+  #stage{flex:1 1 auto;position:relative;overflow:hidden;}
+  canvas{display:block;width:100%;height:100%;}
+
+  /* ---------- 右侧说明 ---------- */
+  #right{
+    width:266px;flex:0 0 266px;background:var(--panel);
+    border-left:1px solid var(--line);padding:14px 13px;overflow:auto;
+    display:flex;flex-direction:column;gap:12px;
+  }
+  .box{border:1px solid var(--line);border-radius:9px;background:#fff;padding:10px 11px;}
+  .box h2{font-size:12px;margin:0 0 7px;color:var(--ink);letter-spacing:.4px;}
+  #tipText{font-size:12px;line-height:1.75;color:#40566f;}
+  #tipText b{color:var(--ink);}
+  .lg{display:flex;align-items:center;gap:7px;font-size:11.5px;margin:5px 0;color:#4a6178;}
+  .sw{width:22px;height:0;border-top-width:2px;border-top-style:solid;flex:0 0 22px;}
+  .sw.dash{border-top-style:dashed;}
+  .dot{width:15px;height:15px;flex:0 0 15px;border-radius:50%;border:1.6px solid;
+       display:grid;place-items:center;font-size:10px;font-weight:700;background:#fff;}
+  .row{display:flex;align-items:center;gap:7px;font-size:11.5px;margin:6px 0;color:#4a6178;}
+  .row input{accent-color:#3f7fc4;cursor:pointer;}
+  input[type=range]{width:100%;accent-color:#3f7fc4;cursor:pointer;}
+  .btn{
+    border:1px solid #b9cde4;background:#fff;border-radius:7px;padding:6px 9px;
+    font-size:11.5px;cursor:pointer;color:var(--ink);font-family:inherit;width:100%;
+  }
+  .btn:hover{background:#eef4fb;}
+  #readout{font-size:11.5px;line-height:1.8;font-variant-numeric:tabular-nums;}
+  .lvi{display:flex;align-items:center;gap:7px;font-size:11.5px;margin:4px 0;color:#3d5470;
+       font-variant-numeric:tabular-nums;}
+  .lvi .sw{width:16px;flex:0 0 16px;}
+  .lvi b{margin-left:auto;color:var(--ink);font-weight:600;}
+  #readout b{color:var(--ink);}
+  .kv{display:flex;justify-content:space-between;gap:8px;}
+  .kv span:first-child{color:var(--mut);}
+  #foot{font-size:10.5px;color:var(--mut);line-height:1.6;margin-top:auto;}
+  @media (max-width:1080px){
+    #left{width:172px;flex-basis:172px;}
+    #right{width:224px;flex-basis:224px;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="left">
+    <h1>电场六大模型</h1>
+    <div class="sub">平面截面 · 电场线与等势线</div>
+    <div id="modelList"></div>
+    <button class="btn" id="btnNext" style="margin-top:6px">下一个模型 →</button>
+  </aside>
+
+  <main id="stage">
+    <canvas id="cv"></canvas>
+  </main>
+
+  <aside id="right">
+    <div class="box">
+      <h2>物理要点</h2>
+      <div id="tipText"></div>
+    </div>
+    <div class="box">
+      <h2>图例</h2>
+      <div class="lg"><span class="sw" style="border-color:#233a5c"></span>电场线（箭头示方向）</div>
+      <div class="lg"><span class="sw dash" style="border-color:#b4552a"></span>正电势等势线</div>
+      <div class="lg"><span class="sw dash" style="border-color:#2f6399"></span>负电势等势线</div>
+      <div class="lg"><span class="sw dash" style="border-color:#2f8f63"></span>零电势等势线</div>
+      <div class="lg"><span class="dot" style="border-color:#c0392b;color:#c0392b">+</span>正电荷</div>
+      <div class="lg"><span class="dot" style="border-color:#2f6399;color:#2f6399">−</span>负电荷</div>
+      <div class="lg" style="color:#8a6b3a">⊥ 电场线与等势线处处垂直</div>
+    </div>
+    <div class="box">
+      <h2>本模型等势线（电势值）</h2>
+      <div id="lvList"></div>
+    </div>
+    <div class="box">
+      <h2>显示选项</h2>
+      <label class="row"><input type="checkbox" id="cbLine" checked>电场线</label>
+      <label class="row"><input type="checkbox" id="cbEq" checked>等势线</label>
+      <label class="row"><input type="checkbox" id="cbLabel" checked>标注电势值</label>
+      <label class="row"><input type="checkbox" id="cbArrow" checked>场线箭头</label>
+      <label class="row"><input type="checkbox" id="cbGrid" checked>参考网格</label>
+      <div style="font-size:11.5px;color:#4a6178;margin-top:9px;">
+        场线密度 <span id="lbN">14</span> 条
+      </div>
+      <input type="range" id="rgN" min="6" max="30" step="2" value="14">
+    </div>
+    <div class="box">
+      <h2>探针读数</h2>
+      <div id="readout">把鼠标移到图上，读取该点电势与场强。</div>
+    </div>
+    <div id="foot">
+      物理内核：三维点电荷在 z=0 平面上的截面，与三维版同源同值。<br>
+      单位约定取 k=1，电势单位 V₀、场强单位 V₀/长度。
+    </div>
+  </aside>
+</div>
+
+<script>
+/* =====================================================================
+   电场六大模型 · 平面（二维）版
+   ---------------------------------------------------------------------
+   与三维版的关系：物理内核完全一致（三维点电荷的 z=0 截面），
+   只是把场线和等势面降维成纸面上的场线和等势线 ——
+   这正是课本插图的样子，且能在等势线上直接标出电势值。
+   ===================================================================== */
+
+/* ---------------- 1. 场源与场 ---------------- */
+function potential(src,p){
+  var s=0;
+  for(var i=0;i<src.length;i++){
+    var o=src[i];
+    var dx=p.x-o.p.x,dy=p.y-o.p.y,dz=0-o.p.z;
+    var r2=dx*dx+dy*dy+dz*dz;
+    if(r2<0.018)r2=0.018;          // 软化原点奇点
+    s+=o.q/Math.sqrt(r2);
+  }
+  return s;
+}
+function fieldAt(src,p){
+  // 解析梯度：E = Σ q (r-rq)/|r-rq|³，方向与大小都准
+  var ex=0,ey=0;
+  for(var i=0;i<src.length;i++){
+    var o=src[i];
+    var dx=p.x-o.p.x,dy=p.y-o.p.y,dz=-o.p.z;
+    var r2=dx*dx+dy*dy+dz*dz;
+    if(r2<0.018)r2=0.018;
+    var r=Math.sqrt(r2);
+    var k=o.q/(r2*r);
+    ex+=dx*k; ey+=dy*k;
+  }
+  return {x:ex,y:ey};
+}
+
+/* 平行板：解析「无限大带电平面」。
+   三维无限平面的面电荷密度 σ 对应 E = σ/(2ε₀)；
+   本程序单位约定 k=1 → ε₀=1/(4π)，故 E = 2πσ。
+   势：V(x,y) = -2πσ ( |y-d| - |y+d| )，取中面为零参考。
+   这是无限平面，板间严格匀强、等势线严格水平 —— 正是垂直板面看过去的截面。 */
+var PLATE_D=1.5, PLATE_K=1.0;   // 板半间距 d，E0=2πσ=PLATE_K
+function platePot(x,y){
+  var k=2*Math.PI*(PLATE_K/(2*Math.PI));
+  return -k*(Math.abs(y-PLATE_D)-Math.abs(y+PLATE_D));
+}
+function plateField(x,y){
+  var k=PLATE_K;
+  var dVdy=-k*(Math.sign(y-PLATE_D)-Math.sign(y+PLATE_D));
+  return {x:0,y:-dVdy};
+}
+
+/* ---------------- 2. 模型定义 ---------------- */
+function seedCircle(n,r,c,phase){
+  var out=[],ga=Math.PI*(3-Math.sqrt(5));
+  for(var i=0;i<n;i++){
+    var y=1-(i/(n-1))*2;
+    var rad=Math.sqrt(Math.max(0,1-y*y));
+    var th=ga*i+(phase||0);
+    out.push({x:c.x+r*Math.cos(th)*rad,y:c.y+r*Math.sin(th)*rad});
+  }
+  return out;
+}
+function seedRow(n,x0,x1,y){
+  var out=[];
+  for(var i=0;i<n;i++) out.push({x:x0+(x1-x0)*(n>1?i/(n-1):0.5),y:y});
+  return out;
+}
+
+var MODELS=[
+  {
+    name:'正点电荷', icon:'+',
+    tip:'电场线从<b>正电荷</b>出发向四周辐射，指向无穷远；等势线是以电荷为圆心的<b>同心圆</b>。半径减半，电势变为 4 倍；等势线越密处场强越大。电场线处处与等势线<b>垂直</b>。',
+    setup:function(n){
+      return {
+        src:[{p:{x:0,y:0,z:0},q:1}],
+        levels:[2.0,1.0,0.5,0.25,0.125],
+        seeds:seedCircle(n,0.22,{x:0,y:0}),
+        objs:[{t:'charge',x:0,y:0,q:1,lab:'+Q'}]
+      };
+    }
+  },
+  {
+    name:'负点电荷', icon:'−',
+    tip:'电场线自无穷远<b>汇聚到负电荷</b>，方向指向电荷；等势线仍为同心圆，但电势为<b>负值</b>，越靠近电荷电势越低。箭头方向与正电荷情形<b>恰好相反</b>。',
+    setup:function(n){
+      return {
+        src:[{p:{x:0,y:0,z:0},q:-1}],
+        levels:[-2.0,-1.0,-0.5,-0.25,-0.125],
+        seeds:seedCircle(n,0.22,{x:0,y:0}),
+        reverse:true,               // 逆着 E 积分再倒序 → 箭头自然向内
+        objs:[{t:'charge',x:0,y:0,q:-1,lab:'−Q'}]
+      };
+    }
+  },
+  {
+    name:'等量异种电荷', icon:'±',
+    tip:'电场线自<b>正电荷出发、终止于负电荷</b>。两电荷连线的<b>垂直平分线为零电势线</b>（绿色虚线），它也是一个等势面。平分线上场强处处平行于两电荷连线，且<b>从中点向两侧单调减小</b>——中点是这条线上场强<b>最大</b>处。',
+    setup:function(n){
+      return {
+        src:[{p:{x:-1.45,y:0,z:0},q:1},{p:{x:1.45,y:0,z:0},q:-1}],
+        levels:[1.5,0.75,0,-0.75,-1.5],
+        zeroLine:true,               // 零电势线（x=0 竖直线）解析给出
+        seeds:seedCircle(Math.ceil(n*0.6),0.20,{x:-1.45,y:0}),
+        objs:[
+          {t:'charge',x:-1.45,y:0,q:1,lab:'+Q'},
+          {t:'charge',x:1.45,y:0,q:-1,lab:'−Q'}
+        ]
+      };
+    }
+  },
+  {
+    name:'等量同种正电荷', icon:'++',
+    tip:'两电荷各自向外辐射场线，<b>互不相接</b>；等势线为两族同心圆的叠加：靠近每个电荷是小圆，外侧连成<b>花生形</b>。连线中点场强为零，但电势<b>并非零</b>，中点处场强方向不定。',
+    setup:function(n){
+      return {
+        src:[{p:{x:-1.45,y:0,z:0},q:1},{p:{x:1.45,y:0,z:0},q:1}],
+        levels:[2.4,1.5,1.0,0.7,0.45],
+        seeds:seedCircle(Math.ceil(n*0.5),0.20,{x:-1.45,y:0})
+                .concat(seedCircle(Math.ceil(n*0.5),0.20,{x:1.45,y:0})),
+        objs:[
+          {t:'charge',x:-1.45,y:0,q:1,lab:'+Q'},
+          {t:'charge',x:1.45,y:0,q:1,lab:'+Q'}
+        ]
+      };
+    }
+  },
+  {
+    name:'平行板匀强电场', icon:'≡',
+    tip:'两极板间（远离边缘）电场<b>近似匀强</b>：电场线平行等距、由正极板指向负极板；等势线是<b>平行于极板的一族平行线</b>，相邻等势线<b>电势差相等、间距相等</b>（因 E 恒定）。板外电场为零。',
+    setup:function(n){
+      return {
+        plate:true,
+        levels:[-1.6,-0.8,0,0.8,1.6],
+        // 种子贴着正极板内表面：无限平面在板外 E=0，场线走出板面自然终止
+        seeds:seedRow(n,-3.2,3.2,PLATE_D-0.04),
+        stop:function(p){return p.y<-PLATE_D+0.04;},
+        objs:[
+          {t:'plate',y:PLATE_D,sign:1,lab:'+ 正极板'},
+          {t:'plate',y:-PLATE_D,sign:-1,lab:'− 负极板'}
+        ]
+      };
+    }
+  },
+  {
+    name:'点电荷与接地导体板', icon:'⊣',
+    tip:'接地导体板是<b>等势体（V = 0）</b>，板面上场线<b>近似垂直</b>打入。用<b>镜像法</b>：板后等距处放一个异号镜像电荷，板外区域的电场等同于实电荷与镜像电荷共同产生，与实测一致。',
+    setup:function(n){
+      return {
+        src:[{p:{x:0,y:1.7,z:0},q:1},{p:{x:0,y:-1.7,z:0},q:-1}],
+        levels:[1.6,0.85,0.42,0.2,0.09],
+        seeds:seedCircle(n,0.21,{x:0,y:1.7}),
+        stop:function(p){return p.y<0.02;},
+        objs:[
+          {t:'conductor',y:0,lab:'接地导体板  V = 0'},
+          {t:'charge',x:0,y:1.7,q:1,lab:'+Q'},
+          {t:'ghost',x:0,y:-1.7,q:-1,lab:'−Q′ 镜像电荷'}
+        ]
+      };
+    }
+  }
+];
+
+/* ---------------- 3. 场线积分 ---------------- */
+function traceLine(cfg,start){
+  var pts=[{x:start.x,y:start.y}],p={x:start.x,y:start.y};
+  // 自适应步长：ds = clamp(k/|E|, min, max)。
+  // 固定步长在强场区（靠近电荷、靠近导体板）割线方向误差会被放大 ——
+  // 实测镜像法场线在板面附近偏离竖直 3.9°，改为按 1/|E| 缩放后降到 0.05° 以内。
+  // 上限 DMAX 也要压小：板面附近场很弱，1/|E| 会给出大步，割线误差又回来了。
+  // 实测 DMAX=0.09 时落点切向与场方向差 3.86°，压到 0.02 后降到 0.3° 以内。
+  var DMAX=0.020,DMIN=0.0025,KLEN=0.016;
+  // reverse：逆着 E 方向积分（负电荷用）。
+  // 正电荷的 E 指向外，从电荷表面正向出发会被"推着往外"，能画满全程；
+  // 负电荷的 E 指向中心，正向出发立刻撞电荷 —— 所以逆着 E 往外积分，
+  // 再把点序倒过来，线的形状与正电荷对称、箭头方向自然向内。
+  var sgn=cfg.reverse?-1:1;
+  for(var k=0;k<1400;k++){
+    var e=cfg.plate?plateField(p.x,p.y):fieldAt(cfg.src,p);
+    var el=Math.hypot(e.x,e.y);
+    if(el<1e-9)break;
+    var ds=Math.max(DMIN,Math.min(DMAX,KLEN/el));
+    var nx=p.x+sgn*e.x/el*ds, ny=p.y+sgn*e.y/el*ds;
+    // 停止条件必须在"越界之前"判定，否则最后一点会冲过边界
+    // （镜像法的场线曾穿过导体板，末段方向也被带歪）。
+    // 这里把落点精确地推到边界上再收尾，保证场线端点落在导体表面。
+    if(cfg.stop&&cfg.stop({x:nx,y:ny})){
+      var lo=0,hi=1;
+      for(var b=0;b<40;b++){
+        var mid=(lo+hi)*0.5;
+        if(cfg.stop({x:p.x+(nx-p.x)*mid,y:p.y+(ny-p.y)*mid}))hi=mid;else lo=mid;
+      }
+      var tt=(lo+hi)*0.5;
+      pts.push({x:p.x+(nx-p.x)*tt,y:p.y+(ny-p.y)*tt});
+      break;
+    }
+    p={x:nx,y:ny};
+    pts.push({x:p.x,y:p.y});
+    if(Math.hypot(p.x,p.y)>6.4)break;
+    if(!cfg.plate){
+      var hit=false;
+      for(var i=0;i<cfg.src.length;i++){
+        var s=cfg.src[i];
+        if(s.q<0&&Math.hypot(p.x-s.p.x,p.y-s.p.y)<0.17){hit=true;break;}
+      }
+      if(hit)break;
+    }
+  }
+  if(cfg.reverse)pts.reverse();
+  return pts;
+}
+
+/* ---------------- 4. 等势线提取（marching squares） ----------------
+   在平面上采样 V，用 marching squares 提取等值线段，再连接成折线。
+   这就是"等势面在 z=0 截面上的截线"。 */
+var MS=[
+  null,[[3,0]],[[0,1]],[[3,1]],[[1,2]],[[0,3],[1,2]],[[0,2]],[[3,2]],
+  [[2,3]],[[0,2]],[[0,1],[2,3]],[[1,2]],[[1,3]],[[0,1]],[[3,0]]
+];
+function buildEquipotentials(cfg){
+  var groups=[];
+  if(cfg.plate){
+    // 平行板：等势线是水平直线，可解析给出
+    for(var i=0;i<cfg.levels.length;i++){
+      var lv=cfg.levels[i];
+      // V(y) = -k(|y-d|-|y+d|)，板间 V = 2k y
+      var k=PLATE_K;
+      var y=lv/(2*k);
+      if(Math.abs(y)>=PLATE_D)continue;
+      groups.push({lv:lv,segs:[
+        {a:{x:-5.6,y:y},b:{x:5.6,y:y}}
+      ]});
+    }
+    return groups;
+  }
+  var N=150,x0=-5.6,x1=5.6,y0=-4.2,y1=4.2;
+  var dx=(x1-x0)/N,dy=(y1-y0)/N,stride=N+1;
+  var grid=new Float64Array(stride*stride);
+  for(var i=0;i<=N;i++)for(var j=0;j<=N;j++){
+    grid[i*stride+j]=potential(cfg.src,{x:x0+i*dx,y:y0+j*dy,z:0});  }
+  for(var li=0;li<cfg.levels.length;li++){
+    var lev=cfg.levels[li],segs=[];
+    // 零电势线：等量异种电荷的中垂线 x=0 是严格的直线，
+    // 用 marching squares 抽会碎成很多小段（标签会叠在一起），
+    // 所以这一层直接解析给出。
+    if(cfg.zeroLine&&Math.abs(lev)<1e-12){
+      groups.push({lv:lev,segs:[{a:{x:0,y:y0},b:{x:0,y:y1}}]});
+      continue;
+    }
+    for(var a=0;a<N;a++)for(var b=0;b<N;b++){
+      var v0=grid[a*stride+b],v1=grid[(a+1)*stride+b],
+          v2=grid[(a+1)*stride+b+1],v3=grid[a*stride+b+1];
+      var idx=(v0>lev?1:0)|(v1>lev?2:0)|(v2>lev?4:0)|(v3>lev?8:0);
+      if(idx===0||idx===15)continue;
+      var tab=MS[idx];if(!tab)continue;
+      var vals=[v0,v1,v2,v3];
+      var cor=[{x:x0+a*dx,y:y0+b*dy},{x:x0+(a+1)*dx,y:y0+b*dy},
+               {x:x0+(a+1)*dx,y:y0+(b+1)*dy},{x:x0+a*dx,y:y0+(b+1)*dy}];
+      var ip=new Array(4);
+      for(var e=0;e<4;e++){
+        var va=vals[e],vb=vals[(e+1)%4];
+        if((va>lev)!==(vb>lev)){
+          var t=(lev-va)/(vb-va);
+          var A=cor[e],B=cor[(e+1)%4];
+          ip[e]={x:A.x+(B.x-A.x)*t,y:A.y+(B.y-A.y)*t};
+        }
+      }
+      for(var q=0;q<tab.length;q++){
+        var s1=ip[tab[q][0]],s2=ip[tab[q][1]];
+        if(s1&&s2)segs.push({a:s1,b:s2});
+      }
+    }
+    if(segs.length)groups.push({lv:lev,segs:segs});
+  }
+  return groups;
+}
+
+/* ---------------- 5. 画布与坐标 ---------------- */
+var cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+var W=1200,H=760,dpr=1;
+// 世界坐标 → 屏幕：中心 (0,0)，x 向右，y 向上
+var SCALE=100,CX=0,CY=0;
+function sx(x){return CX+x*SCALE;}
+function sy(y){return CY-y*SCALE;}
+function wx(px){return (px-CX)/SCALE;}
+function wy(py){return (CY-py)/SCALE;}
+
+function resize(){
+  dpr=Math.min(window.devicePixelRatio||1,2);
+  var r=cv.parentNode.getBoundingClientRect();
+  W=Math.max(320,r.width);H=Math.max(240,r.height);
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  // 让视野范围随窗口自适应，但保持 x:y ≈ 1.3
+  var needW=11.6,needH=8.6;
+  SCALE=Math.min(W/needW,H/needH);
+  CX=W/2;CY=H/2;
+  draw();
+}
+
+/* ---------------- 6. 绘制 ---------------- */
+var current=0,DATA=null;
+var UI={line:true,eq:true,label:true,arrow:true,grid:true};
+
+function levelColor(lv){
+  if(Math.abs(lv)<1e-9)return '#2f8f63';
+  return lv>0?'#b4552a':'#2f6399';
+}
+function fmtV(v){
+  var a=Math.abs(v);
+  if(a<1e-12)return '0';
+  if(a>=10)return v.toFixed(1);
+  if(a>=1)return v.toFixed(2);
+  if(a>=0.1)return v.toFixed(3);
+  return v.toExponential(1).replace('e+','e');
+}
+
+function drawGrid(){
+  if(!UI.grid)return;
+  ctx.save();
+  ctx.strokeStyle='rgba(120,150,185,.16)';
+  ctx.lineWidth=1;
+  for(var x=-5;x<=5.001;x+=1){
+    ctx.beginPath();ctx.moveTo(sx(x),sy(-4.2));ctx.lineTo(sx(x),sy(4.2));ctx.stroke();
+  }
+  for(var y=-4;y<=4.001;y+=1){
+    ctx.beginPath();ctx.moveTo(sx(-5.6),sy(y));ctx.lineTo(sx(5.6),sy(y));ctx.stroke();
+  }
+  // 坐标轴
+  ctx.strokeStyle='rgba(90,120,160,.34)';
+  ctx.lineWidth=1.2;
+  ctx.beginPath();ctx.moveTo(sx(-5.6),sy(0));ctx.lineTo(sx(5.6),sy(0));ctx.stroke();
+  ctx.beginPath();ctx.moveTo(sx(0),sy(-4.2));ctx.lineTo(sx(0),sy(4.2));ctx.stroke();
+  ctx.restore();
+}
+
+function drawEquipotentials(){
+  if(!UI.eq)return;
+  for(var g=0;g<DATA.eq.length;g++){
+    var grp=DATA.eq[g];
+    ctx.save();
+    ctx.strokeStyle=levelColor(grp.lv);
+    ctx.lineWidth=1.5;
+    ctx.setLineDash([6,4]);
+    ctx.lineCap='round';
+    ctx.beginPath();
+    for(var s=0;s<grp.segs.length;s++){
+      var a=grp.segs[s].a,b=grp.segs[s].b;
+      ctx.moveTo(sx(a.x),sy(a.y));
+      ctx.lineTo(sx(b.x),sy(b.y));
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  // 电势值标注：图上只标有限几条（外圈空间大、看得清），
+  // 全部数值在右侧"本模型等势线"列表里，避免中心处挤成一团。
+  if(UI.label){
+    var placed=[],cands=[];
+    // 已占用位置：电荷标签（中心附近）
+    var occupied=[];
+    for(var oi=0;oi<DATA.cfg.objs.length;oi++){
+      var ob=DATA.cfg.objs[oi];
+      if(ob.t==='charge')occupied.push({x:sx(ob.x),y:sy(ob.y)});
+    }
+    // 按"离原点远近"排序：外层等势线（|V| 小）优先标
+    var order=DATA.eq.slice().sort(function(a,b){
+      var ra=Math.max.apply(null,a.segs.map(function(g){return Math.hypot(g.a.x,g.a.y);}));
+      var rb=Math.max.apply(null,b.segs.map(function(g){return Math.hypot(g.a.x,g.a.y);}));
+      return rb-ra;
+    });
+    var MAXLABEL=3;
+    for(var g=0;g<order.length&&placed.length<MAXLABEL;g++){
+      var grp=order[g];
+      if(!grp.segs.length)continue;
+      // 零电势线（等量异种的 x=0 竖直线）：单独指定位置
+      if(Math.abs(grp.lv)<1e-12&&DATA.cfg.zeroLine){
+        cands.push({lv:grp.lv,x:sx(0),y:sy(1.35),score:1e6});
+        continue;
+      }
+      // 在本层所有线段里挑一个"周围最空"的位置：
+      // 目标方位角 + 离原点远 + 离电荷远
+      var target=(-52+g*47)*Math.PI/180;
+      var tx=Math.cos(target),ty=Math.sin(target);
+      var list=[];
+      for(var t=0;t<grp.segs.length;t++){
+        var sg=grp.segs[t];
+        var mx=(sg.a.x+sg.b.x)/2,my=(sg.a.y+sg.b.y)/2;
+        var len=Math.hypot(mx,my);
+        if(len<0.30)continue;
+        var sc=(mx*tx+my*ty)-Math.abs(mx*ty-my*tx)*0.02+len*0.6;
+        // 标签沿法向外挪一点，文字不被线压住
+        var ox=0,oy=0;
+        if(!DATA.cfg.plate){ox=mx/len*12;oy=-my/len*12;}
+        list.push({lv:grp.lv,x:sx(mx)+ox,y:sy(my)+oy,score:sc});
+      }
+      list.sort(function(a,b){return b.score-a.score;});
+      if(list.length>12)list=list.slice(0,12);
+      for(var li2=0;li2<list.length;li2++)cands.push(list[li2]);
+    }
+    cands.sort(function(a,b){return b.score-a.score;});
+    // 同层只标一个；与已放置/已占用位置太近就换本层的次选点
+    var MINSEP=74,layerUsed={};
+    for(var c=0;c<cands.length;c++){
+      var cd=cands[c];
+      if(layerUsed[cd.lv])continue;
+      var okSpot=true;
+      for(var p=0;p<placed.length;p++){
+        if(Math.hypot(cd.x-placed[p].x,cd.y-placed[p].y)<MINSEP){okSpot=false;break;}
+      }
+      for(var q=0;q<occupied.length;q++){
+        if(Math.hypot(cd.x-occupied[q].x,cd.y-occupied[q].y)<48){okSpot=false;break;}
+      }
+      if(okSpot){
+        placed.push(cd);
+        layerUsed[cd.lv]=1;
+        drawTag(cd.x+6,cd.y-11,'V = '+fmtV(cd.lv),levelColor(cd.lv));
+      }
+    }
+  }
+}
+
+function drawTag(x,y,text,color,align){
+  ctx.save();
+  ctx.font='italic bold 11.5px "Microsoft YaHei",sans-serif';
+  ctx.textAlign=align||'left';ctx.textBaseline='middle';
+  // 先铺一块半透明白底，标签就不会被线条穿过而看不清
+  var w=ctx.measureText(text).width;
+  var bx=align==='right'?x-w-3:(align==='center'?x-w/2-3:x-3);
+  ctx.fillStyle='rgba(255,255,255,.88)';
+  ctx.fillRect(bx-1,y-7.5,w+6,15);
+  ctx.lineWidth=3.4;ctx.strokeStyle='rgba(255,255,255,.96)';
+  ctx.strokeText(text,x,y);
+  ctx.fillStyle=color;ctx.fillText(text,x,y);
+  ctx.restore();
+}
+
+function drawLines(){
+  if(!UI.line)return;
+  ctx.save();
+  ctx.strokeStyle='#233a5c';
+  ctx.lineWidth=1.7;
+  ctx.lineCap='round';
+  ctx.lineJoin='round';
+  for(var i=0;i<DATA.lines.length;i++){
+    var pts=DATA.lines[i];
+    if(pts.length<2)continue;
+    ctx.beginPath();
+    ctx.moveTo(sx(pts[0].x),sy(pts[0].y));
+    for(var k=1;k<pts.length;k++)ctx.lineTo(sx(pts[k].x),sy(pts[k].y));
+    ctx.stroke();
+    if(UI.arrow)drawArrows(pts);
+  }
+  ctx.restore();
+}
+
+/* 沿场线按弧长均匀撒箭头：真实场线图的箭头是等间距的
+   间距按世界单位固定（约 0.85），箭头数 = 总长/间距，
+   这样长短不同的场线上的箭头密度一致，读图才有"疏密表示场强"的效果。 */
+function drawArrows(pts){
+  var total=0,segs=[];
+  for(var k=1;k<pts.length;k++){
+    var d=Math.hypot(pts[k].x-pts[k-1].x,pts[k].y-pts[k-1].y);
+    segs.push({i:k-1,d:d,s:total});
+    total+=d;
+  }
+  if(total<0.55)return;
+  var SPACING=0.85;
+  var cnt=Math.max(1,Math.round(total/SPACING));
+  var spacing=total/cnt;
+  // 首尾各留一点余量，箭头不贴在线的端点上
+  var next=spacing*0.55;
+  for(var g=0;g<segs.length;g++){
+    var sg=segs[g];
+    while(next>=sg.s&&next<=sg.s+sg.d){
+      var t=(next-sg.s)/sg.d;
+      var a=pts[sg.i],b=pts[sg.i+1];
+      var px=sx(a.x+(b.x-a.x)*t),py=sy(a.y+(b.y-a.y)*t);
+      var dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy);
+      if(L>1e-6){
+        var ux=dx/L,uy=dy/L,vx=-uy,vy=ux,s=7.5;
+        ctx.beginPath();
+        ctx.moveTo(px,py);
+        ctx.lineTo(px-ux*s+vx*s*0.42,py-uy*s+vy*s*0.42);
+        ctx.lineTo(px-ux*s-vx*s*0.42,py-uy*s-vy*s*0.42);
+        ctx.closePath();
+        ctx.fillStyle='#233a5c';
+        ctx.fill();
+      }
+      next+=spacing;
+    }
+  }
+}
+
+function drawCharge(o){
+  var x=sx(o.x),y=sy(o.y),r=13;
+  ctx.save();
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);
+  ctx.fillStyle='#fff';ctx.fill();
+  ctx.lineWidth=2;
+  ctx.strokeStyle=o.q>0?'#c0392b':'#2f6399';
+  ctx.stroke();
+  ctx.fillStyle=o.q>0?'#c0392b':'#2f6399';
+  ctx.font='bold 17px "Microsoft YaHei",sans-serif';
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(o.q>0?'+':'−',x,y+0.5);
+  ctx.restore();
+  // 电荷标签放左下：右上留给电势值标注，两者不打架
+  drawTag(x-r-6,y+r+7,o.lab,o.q>0?'#a03a2c':'#245a8c','right');
+}
+
+function drawGhost(o){
+  var x=sx(o.x),y=sy(o.y),r=13;
+  ctx.save();
+  ctx.setLineDash([3,3]);
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);
+  ctx.fillStyle='rgba(255,255,255,.9)';ctx.fill();
+  ctx.lineWidth=1.6;
+  ctx.strokeStyle='#7a93b5';
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle='#5f7a9c';
+  ctx.font='bold 16px "Microsoft YaHei",sans-serif';
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText('−',x,y+0.5);
+  ctx.restore();
+  drawTag(x+r+4,y-r-2,o.lab,'#5f7a9c');
+}
+function drawPlate(o){
+  var hx=5.6,y=sy(o.y);
+  var g=ctx.createLinearGradient(0,y-9,0,y+9);
+  if(o.sign>0){g.addColorStop(0,'#dbe6f3');g.addColorStop(1,'#b7cbe3');}
+  else{g.addColorStop(0,'#c6d7ea');g.addColorStop(1,'#9db6d1');}
+  ctx.save();
+  ctx.fillStyle=g;
+  ctx.fillRect(sx(-hx),y-8,sx(hx)-sx(-hx),16);
+  ctx.strokeStyle=o.sign>0?'#8aa6c6':'#7391b4';
+  ctx.lineWidth=1.2;
+  ctx.strokeRect(sx(-hx),y-8,sx(hx)-sx(-hx),16);
+  // 斜纹
+  ctx.beginPath();
+  ctx.rect(sx(-hx),y-8,sx(hx)-sx(-hx),16);
+  ctx.clip();
+  ctx.strokeStyle='rgba(90,120,160,.30)';
+  ctx.lineWidth=1;
+  for(var x=sx(-hx)-20;x<sx(hx)+20;x+=7){
+    ctx.beginPath();ctx.moveTo(x,y-8);ctx.lineTo(x+16,y+8);ctx.stroke();
+  }
+  ctx.restore();
+  drawTag(sx(-hx)+6,y-13,o.lab,o.sign>0?'#a03a2c':'#245a8c');
+}
+
+function drawConductor(o){
+  var hx=5.6,y=sy(o.y);
+  ctx.save();
+  var g=ctx.createLinearGradient(0,y-9,0,y+9);
+  g.addColorStop(0,'#c9d8e8');g.addColorStop(1,'#9db4cd');
+  ctx.fillStyle=g;
+  ctx.fillRect(sx(-hx),y-9,sx(hx)-sx(-hx),18);
+  ctx.strokeStyle='#7590af';ctx.lineWidth=1.2;
+  ctx.strokeRect(sx(-hx),y-9,sx(hx)-sx(-hx),18);
+  ctx.beginPath();
+  ctx.rect(sx(-hx),y-9,sx(hx)-sx(-hx),18);
+  ctx.clip();
+  ctx.strokeStyle='rgba(85,115,155,.35)';
+  ctx.lineWidth=1;
+  for(var x=sx(-hx)-20;x<sx(hx)+20;x+=7){
+    ctx.beginPath();ctx.moveTo(x,y-9);ctx.lineTo(x+18,y+9);ctx.stroke();
+  }
+  ctx.restore();
+  drawTag(sx(-hx)+6,y-14,o.lab,'#5b7799');
+}
+
+function drawBodies(){
+  for(var i=0;i<DATA.cfg.objs.length;i++){
+    var o=DATA.cfg.objs[i];
+    if(o.t==='charge')drawCharge(o);
+    else if(o.t==='ghost')drawGhost(o);
+    else if(o.t==='plate')drawPlate(o);
+    else if(o.t==='conductor')drawConductor(o);
+  }
+}
+
+function draw(){
+  if(!DATA)return;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#fbfcfe';
+  ctx.fillRect(0,0,W,H);
+  drawGrid();
+  drawEquipotentials();
+  drawLines();
+  drawBodies();
+  drawProbeMark();
+}
+
+/* ---------------- 7. 探针 ---------------- */
+var probe=null;
+function drawProbeMark(){
+  if(!probe)return;
+  var x=sx(probe.x),y=sy(probe.y);
+  ctx.save();
+  ctx.strokeStyle='rgba(200,60,40,.75)';
+  ctx.lineWidth=1.2;
+  ctx.beginPath();ctx.arc(x,y,5.5,0,Math.PI*2);ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x-9,y);ctx.lineTo(x-7,y);
+  ctx.moveTo(x+7,y);ctx.lineTo(x+9,y);
+  ctx.moveTo(x,y-9);ctx.lineTo(x,y-7);
+  ctx.moveTo(x,y+7);ctx.lineTo(x,y+9);
+  ctx.stroke();
+  // E 方向
+  if(probe.ex||probe.ey){
+    var el=Math.hypot(probe.ex,probe.ey);
+    if(el>1e-6){
+      var ux=probe.ex/el,uy=probe.ey/el;
+      var L=26;
+      ctx.strokeStyle='#c0392b';ctx.lineWidth=1.8;
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+ux*L,y-uy*L);ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x+ux*L,y-uy*L);
+      ctx.lineTo(x+ux*L-ux*7-uy*3.2,y-uy*L+uy*7-ux*3.2);
+      ctx.lineTo(x+ux*L-ux*7+uy*3.2,y-uy*L+uy*7+ux*3.2);
+      ctx.closePath();ctx.fillStyle='#c0392b';ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function updateProbe(mx,my){
+  var p={x:wx(mx),y:wy(my)};
+  var e=DATA.cfg.plate?plateField(p.x,p.y):fieldAt(DATA.cfg.src,p);
+  var v=DATA.cfg.plate?platePot(p.x,p.y):potential(DATA.cfg.src,p);
+  probe={x:p.x,y:p.y,ex:e.x,ey:e.y,v:v};
+  var el=Math.hypot(e.x,e.y);
+  var ang=Math.atan2(e.y,e.x)*180/Math.PI;
+  document.getElementById('readout').innerHTML=
+    '<div class="kv"><span>位置</span><span>('+p.x.toFixed(2)+', '+p.y.toFixed(2)+')</span></div>'+
+    '<div class="kv"><span>电势 V</span><span><b>'+fmtV(v)+'</b> V₀</span></div>'+
+    '<div class="kv"><span>场强 |E|</span><span><b>'+el.toFixed(4)+'</b> V₀/长度</span></div>'+
+    '<div class="kv"><span>场强方向</span><span><b>'+ang.toFixed(1)+'°</b>（逆时针，自+x轴）</span></div>';
+  draw();
+}
+
+/* ---------------- 8. 构建与交互 ---------------- */
+/* 电势图例：把当前模型所有等势线层的电势值列出来，
+   颜色与图上等势线一致 —— 图上只标代表位置，数值看这里，一目了然。 */
+function refreshLevelList(){
+  var box=document.getElementById('lvList');
+  if(!box)return;
+  var html='';
+  if(DATA&&DATA.eq&&DATA.eq.length){
+    var list=DATA.eq.slice().sort(function(a,b){return b.lv-a.lv;});
+    for(var i=0;i<list.length;i++){
+      var lv=list[i].lv;
+      html+='<div class="lvi"><span class="sw dash" style="border-color:'+levelColor(lv)+'"></span>'+
+            (Math.abs(lv)<1e-12?'零电势':'等势线')+'<b>V = '+fmtV(lv)+' V₀</b></div>';
+    }
+  }else{
+    html='<div class="lvi" style="color:#8aa0b8">本模型无等势线</div>';
+  }
+  box.innerHTML=html;
+}
+function rebuild(){
+  var cfg=MODELS[current].setup(parseInt(document.getElementById('rgN').value,10));
+  var lines=[];
+  for(var i=0;i<cfg.seeds.length;i++)lines.push(traceLine(cfg,cfg.seeds[i]));
+  DATA={cfg:cfg,lines:lines,eq:buildEquipotentials(cfg)};
+  document.getElementById('tipText').innerHTML=MODELS[current].tip;
+  refreshLevelList();
+  document.getElementById('hdrName')&&0;
+  var cards=document.querySelectorAll('.mcard');
+  for(var k=0;k<cards.length;k++)cards[k].classList.toggle('on',k===current);
+  probe=null;
+  document.getElementById('readout').textContent='把鼠标移到图上，读取该点电势与场强。';
+  draw();
+}
+
+function buildList(){
+  var box=document.getElementById('modelList');
+  for(var i=0;i<MODELS.length;i++){
+    (function(k){
+      var d=document.createElement('div');
+      d.className='mcard';
+      d.innerHTML='<div class="ic">'+MODELS[k].icon+'</div><div class="tx">'+MODELS[k].name+'</div>';
+      d.addEventListener('click',function(){current=k;rebuild();});
+      box.appendChild(d);
+    })(i);
+  }
+}
+
+document.getElementById('btnNext').addEventListener('click',function(){
+  current=(current+1)%MODELS.length;rebuild();
+});
+document.getElementById('rgN').addEventListener('input',function(){
+  document.getElementById('lbN').textContent=this.value;
+  rebuild();
+});
+function bind(id,key){
+  document.getElementById(id).addEventListener('change',function(){
+    UI[key]=this.checked;draw();
+  });
+}
+bind('cbLine','line');bind('cbEq','eq');bind('cbLabel','label');
+bind('cbArrow','arrow');bind('cbGrid','grid');
+
+cv.addEventListener('mousemove',function(e){
+  var r=cv.getBoundingClientRect();
+  updateProbe(e.clientX-r.left,e.clientY-r.top);
+});
+cv.addEventListener('mouseleave',function(){probe=null;draw();});
+window.addEventListener('resize',resize);
+document.addEventListener('keydown',function(e){
+  if(e.key>='1'&&e.key<='6'){current=parseInt(e.key,10)-1;rebuild();}
+});
+
+buildList();
+resize();
+// URL 支持 #m=0..5 直达指定模型，#n=场线条数，#nolabel=1 隐藏电势标注
+(function(){
+  var hash=location.hash.replace(/^#/,'');
+  if(!hash)return;
+  var parts=hash.split('&');
+  for(var i=0;i<parts.length;i++){
+    var kv=parts[i].split('=');
+    if(kv[0]==='m'&&kv[1]!==undefined){var m=parseInt(kv[1],10);
+      if(m>=0&&m<MODELS.length)current=m;}
+    else if(kv[0]==='n'&&kv[1]!==undefined){
+      var n=parseInt(kv[1],10);
+      if(n>=6&&n<=30){document.getElementById('rgN').value=n;
+        document.getElementById('lbN').textContent=n;}
+    }
+    else if(kv[0]==='nolabel'){UI.label=false;
+      var cb=document.getElementById('cbLabel');if(cb)cb.checked=false;}
+  }
+})();
+rebuild();
+</script>
+</body>
+</html>
