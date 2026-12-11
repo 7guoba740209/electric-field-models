@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>电场六大模型 · 电场线与等势面三维可视化</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{width:100%;height:100%;overflow:hidden;}
+  body{
+    font-family:"Microsoft YaHei","PingFang SC",sans-serif;
+    background:radial-gradient(ellipse at 50% 40%,#132246 0%,#0a1730 45%,#050a18 100%);
+    color:#e8f2ff;
+  }
+  #cv{position:fixed;inset:0;display:block;cursor:grab;}
+  #cv:active{cursor:grabbing;}
+
+  .glass{
+    background:rgba(9,18,40,0.74);
+    border:1px solid rgba(120,195,255,0.20);
+    border-radius:14px;
+    backdrop-filter:blur(12px);
+    -webkit-backdrop-filter:blur(12px);
+    box-shadow:0 10px 34px rgba(0,0,0,0.42);
+  }
+
+  header{
+    position:fixed;left:18px;right:18px;top:14px;height:64px;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 22px;z-index:5;
+  }
+  .title{
+    font-size:22px;font-weight:800;letter-spacing:1px;
+    background:linear-gradient(92deg,#ffe0b0,#d9ecff);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    white-space:nowrap;
+  }
+  .subtitle{font-size:12px;color:#9db6d8;margin-top:3px;letter-spacing:.4px;}
+  .hdr-right{font-size:12px;color:#8fa9ca;text-align:right;line-height:1.7;}
+  .hdr-right b{color:#ffe08a;font-weight:700;}
+
+  #models{
+    position:fixed;left:18px;top:90px;width:216px;bottom:104px;
+    padding:12px 10px;overflow:auto;z-index:5;
+  }
+  .panel-h{
+    font-size:12px;color:#7f9ec4;letter-spacing:2px;padding:2px 8px 10px;
+    border-bottom:1px solid rgba(120,195,255,.13);margin-bottom:8px;
+  }
+  .mcard{
+    display:flex;align-items:center;gap:10px;
+    padding:9px 9px;border-radius:10px;cursor:pointer;
+    border:1px solid transparent;transition:.18s;
+    margin-bottom:5px;
+  }
+  .mcard:hover{background:rgba(90,160,240,.10);}
+  .mcard.on{
+    background:linear-gradient(100deg,rgba(255,140,90,.18),rgba(90,170,255,.18));
+    border-color:rgba(255,190,120,.55);
+    box-shadow:inset 3px 0 0 #ffb35c;
+  }
+  .num{
+    flex:0 0 26px;height:26px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:800;color:#0b1730;
+    background:linear-gradient(140deg,#ffd79a,#7fd6ff);
+  }
+  .mcard.on .num{background:linear-gradient(140deg,#ffb15c,#ff7f6a);}
+  .mname{font-size:13px;font-weight:700;color:#eaf4ff;line-height:1.35;}
+  .msub{font-size:10px;color:#8ea9c9;margin-top:2px;line-height:1.3;}
+
+  #ctrl{
+    position:fixed;right:18px;top:90px;width:228px;z-index:5;
+    padding:13px 14px 14px;
+  }
+  .row{display:flex;align-items:center;justify-content:space-between;margin:9px 0;font-size:12px;color:#c6d8f0;}
+  .row input[type=checkbox]{appearance:none;width:32px;height:18px;border-radius:10px;
+    background:#2a3d5c;position:relative;cursor:pointer;transition:.2s;border:1px solid #476085;}
+  .row input[type=checkbox]:checked{background:linear-gradient(90deg,#ff9a56,#ffcf6a);border-color:#ffcf8a;}
+  .row input[type=checkbox]::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;
+    border-radius:50%;background:#e9f2ff;transition:.2s;}
+  .row input[type=checkbox]:checked::after{left:16px;background:#17243c;}
+  input[type=range]{width:100%;accent-color:#ffb35c;height:16px;}
+  .btn{
+    display:block;width:100%;padding:7px 0;margin-top:7px;cursor:pointer;
+    background:rgba(90,150,230,.14);color:#dbeaff;
+    border:1px solid rgba(130,190,255,.32);border-radius:8px;
+    font-size:12px;font-family:inherit;transition:.18s;
+  }
+  .btn:hover{background:rgba(120,185,255,.26);border-color:#8fd0ff;}
+  .btn.pri{background:linear-gradient(100deg,rgba(255,150,80,.30),rgba(90,170,255,.26));border-color:rgba(255,190,120,.6);}
+  .btns3{display:flex;gap:6px;margin-top:7px;}
+  .btns3 .btn{margin-top:0;}
+  .legend{margin-top:12px;padding-top:10px;border-top:1px solid rgba(120,195,255,.13);
+    font-size:11px;color:#a9c0dd;line-height:1.85;}
+  .lg{display:flex;align-items:center;gap:7px;}
+  .sw{width:16px;height:5px;border-radius:3px;flex:0 0 16px;}
+
+  #tip{
+    position:fixed;left:252px;right:264px;bottom:16px;min-height:72px;
+    padding:11px 18px;z-index:5;display:flex;align-items:center;gap:16px;
+  }
+  .tip-tag{
+    flex:0 0 auto;font-size:11px;font-weight:800;letter-spacing:1px;
+    color:#0d1730;padding:5px 9px;border-radius:6px;
+    background:linear-gradient(100deg,#ffcf8a,#8fdcff);white-space:nowrap;
+  }
+  #tipText{font-size:13px;line-height:1.7;color:#d8e7fa;}
+  #tipText em{font-style:normal;color:#ffd68a;font-weight:700;}
+
+  #hint{
+    position:fixed;left:50%;transform:translateX(-50%);bottom:100px;z-index:4;
+    font-size:11px;color:rgba(190,215,245,.62);letter-spacing:.5px;pointer-events:none;
+    text-shadow:0 1px 6px #000;
+  }
+  @media(max-width:1080px){
+    #models{width:184px;bottom:120px;}
+    #ctrl{width:198px;}
+    #tip{left:214px;right:228px;}
+    .title{font-size:18px;}
+  }
+</style>
+<style>
+/* 教材插图风格：白底、深蓝实线箭头、半透明三维等势面、± 电荷符号 */
+body{background:#f6f8fb;}
+.title{background:none;color:#1d2d44;text-shadow:none;}
+.subtitle{color:#6b7c92;}
+.hdr-right{color:#6b7c92;}.hdr-right b{color:#a34b2a;}
+.glass{background:rgba(255,255,255,0.94);border-color:#ccd8e6;box-shadow:0 6px 20px rgba(30,50,80,.08);}
+.panel-h{color:#7c8da3;border-bottom-color:#dde5ef;}
+.mcard:hover{background:rgba(60,100,160,.07);}
+.mcard.on{background:#fff4e8;border-color:#e6b98a;box-shadow:inset 3px 0 0 #c97234;}
+.num{color:#fff;background:#7f93ad;}
+.mcard.on .num{background:#c97234;}
+.mname{color:#1f2e45;}.msub{color:#7b8ba0;}
+.row{color:#33445d;}
+.btn{background:#f0f4f9;color:#2c3f5a;border-color:#c7d5e5;}
+.btn:hover{background:#e2ecf8;}
+.btn.pri{background:#fff0dc;border-color:#dcae78;color:#8a4a1e;}
+input[type=range]{accent-color:#b97034;}
+.legend{color:#55677f;border-top-color:#dde5ef;}
+.tip-tag{color:#fff;background:#b97034;}
+#tipText{color:#2c3f5a;}
+#tipText em{color:#a34b2a;}
+#hint{color:#8292a6;text-shadow:none;}
+</style>
+</head>
+<body>
+
+<canvas id="cv"></canvas>
+
+<header class="glass">
+  <div>
+    <div class="title">电场六大模型 · 电场线与等势面</div>
+    <div class="subtitle">高中物理 · 三维透视 · 手写投影管线 · 拖拽旋转 / 滚轮缩放</div>
+  </div>
+  <div class="hdr-right">
+    当前模型：<b id="hdrName">正点电荷</b><br>
+    带箭头实线为 <b>电场线</b>，半透明曲面为 <b>等势面</b>
+  </div>
+</header>
+
+<aside id="models" class="glass">
+  <div class="panel-h">六 大 模 型</div>
+  <div class="mcard on" data-i="0"><div class="num">1</div><div><div class="mname">正点电荷</div><div class="msub">径向放射 · 同心球壳</div></div></div>
+  <div class="mcard" data-i="1"><div class="num">2</div><div><div class="mname">负点电荷</div><div class="msub">向内汇聚 · 电势为负</div></div></div>
+  <div class="mcard" data-i="2"><div class="num">3</div><div><div class="mname">等量异种电荷</div><div class="msub">偶极子 · 中垂面零电势</div></div></div>
+  <div class="mcard" data-i="3"><div class="num">4</div><div><div class="mname">等量同种正电荷</div><div class="msub">中点场强为零 · 电势不为零</div></div></div>
+  <div class="mcard" data-i="4"><div class="num">5</div><div><div class="mname">平行板匀强电场</div><div class="msub">平行等距 · 边缘效应</div></div></div>
+  <div class="mcard" data-i="5"><div class="num">6</div><div><div class="mname">点电荷与接地导体板</div><div class="msub">镜像法 · 场线垂直板面</div></div></div>
+</aside>
+
+<aside id="ctrl" class="glass">
+  <div class="panel-h">显 示 控 制</div>
+  <div class="row"><span>自动旋转</span><input type="checkbox" id="cbRot" checked></div>
+  <div class="row"><span>电场线</span><input type="checkbox" id="cbLine" checked></div>
+  <div class="row"><span>等势面</span><input type="checkbox" id="cbEq" checked></div>
+  <div class="row"><span>参考网格</span><input type="checkbox" id="cbGrid" checked></div>
+  <div class="row" style="display:block;margin-top:12px;">
+    <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+      <span>旋转速度</span><span id="vRot" style="color:#ffcf8a;">0.35</span>
+    </div>
+    <input type="range" id="rRot" min="0" max="1.2" step="0.05" value="0.35">
+  </div>
+  <div class="btns3">
+    <button class="btn" id="bView">立体</button>
+    <button class="btn" id="bTop">俯视</button>
+    <button class="btn" id="bFront">正视</button>
+  </div>
+  <button class="btn pri" id="bNext">下一个模型 →</button>
+  <div class="legend">
+    <div class="lg"><span class="sw" style="background:#233a5c;"></span>带箭头实线：电场线</div>
+    <div class="lg"><span class="sw" style="background:#be5838;"></span>橙色曲面：正电势面</div>
+    <div class="lg"><span class="sw" style="background:#3a76b2;"></span>蓝色曲面：负电势面</div>
+    <div class="lg"><span class="sw" style="background:#388e60;"></span>绿色曲面：零电势面</div>
+    <div class="lg"><span class="sw" style="background:#fff;border:1.5px solid #c04f33;"></span>⊕ 正电荷　<span class="sw" style="background:#fff;border:1.5px solid #2f6ea8;margin-left:8px;"></span>⊖ 负电荷</div>
+    <div class="lg" style="margin-top:6px;color:#7c8da3;">电场线 ⊥ 等势面（处处垂直）</div>
+  </div>
+</aside>
+
+<aside id="tip" class="glass">
+  <div class="tip-tag">物 理 要 点</div>
+  <div id="tipText"></div>
+</aside>
+
+<div id="hint">按住拖动旋转视角　·　滚轮缩放　·　场线箭头指示电场方向</div>
+
+<script>
+'use strict';
+
+/* ============ 1. 向量与相机（手写三维管线，零依赖） ============ */
+function V(x,y,z){return {x:x,y:y,z:z};}
+function add(a,b){return V(a.x+b.x,a.y+b.y,a.z+b.z);}
+function sub(a,b){return V(a.x-b.x,a.y-b.y,a.z-b.z);}
+function mul(a,s){return V(a.x*s,a.y*s,a.z*s);}
+function dot(a,b){return a.x*b.x+a.y*b.y+a.z*b.z;}
+function cross(a,b){return V(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x);}
+function vlen(a){return Math.sqrt(dot(a,a));}
+function norm(a){var l=vlen(a)||1;return mul(a,1/l);}
+
+// 坐标约定：X 水平、Y 竖直向上、Z 横向
+var cam={az:0.82,el:0.34,dist:10.6,target:V(0,0,0)};
+var camPos,camF,camR,camU,focal=700;
+var W=1200,H=760;
+
+function updCam(){
+  var ce=Math.cos(cam.el),se=Math.sin(cam.el);
+  var ca=Math.cos(cam.az),sa=Math.sin(cam.az);
+  camPos=add(cam.target,V(cam.dist*ce*sa,cam.dist*se,cam.dist*ce*ca));
+  camF=norm(sub(cam.target,camPos));
+  camR=norm(cross(camF,V(0,1,0)));
+  camU=cross(camR,camF);
+}
+function proj(P){
+  var d=sub(P,camPos);
+  var z=dot(d,camF);
+  if(z<0.25) return null;
+  return {x:W/2+(dot(d,camR)/z)*focal, y:H/2-(dot(d,camU)/z)*focal, z:z};
+}
+
+var cv=document.getElementById('cv');
+var ctx=cv.getContext('2d');
+// 静态几何（网格+等势面+场线+标注）缓存到离屏画布，相机不动时零开销。
+// 五个等势面每帧重画数千个三角形会把浏览器拖死，这样缓存后只在视角变化时重画。
+var cache=document.createElement('canvas'),cctx=cache.getContext('2d');
+var cacheAz=NaN,cacheEl=NaN,cacheDist=NaN,staticDirty=true,frameNo=0;
+function resize(){
+  var dpr=Math.min(window.devicePixelRatio||1,2);
+  W=window.innerWidth;H=window.innerHeight;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  cv.style.width=W+'px';cv.style.height=H+'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  cache.width=cv.width;cache.height=cv.height;
+  cctx.setTransform(dpr,0,0,dpr,0,0);
+  staticDirty=true;
+  focal=Math.min(W,H)*1.16;
+}
+window.addEventListener('resize',resize);
+
+/* ============ 2. 绘图基元 ============ */
+function shade(hex,k){
+  var h=hex.replace('#','');
+  var r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16);
+  function f(v){return Math.max(0,Math.min(255,Math.round(k>0?v+(255-v)*k:v*(1+k))));}
+  return 'rgb('+f(r)+','+f(g)+','+f(b)+')';
+}
+function line3(A,B,color,w){
+  var a=proj(A),b=proj(B);if(!a||!b)return;
+  ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+  ctx.strokeStyle=color;ctx.lineWidth=w||1;ctx.stroke();
+}
+function quad3(corners,fill,stroke,alpha){
+  var p=[];for(var i=0;i<corners.length;i++){var q=proj(corners[i]);if(!q)return;p.push(q);}
+  ctx.save();ctx.beginPath();ctx.moveTo(p[0].x,p[0].y);
+  for(var j=1;j<p.length;j++)ctx.lineTo(p[j].x,p[j].y);
+  ctx.closePath();ctx.globalAlpha=alpha===undefined?0.18:alpha;
+  ctx.fillStyle=fill;ctx.fill();ctx.globalAlpha=1;
+  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.5;ctx.stroke();}
+  ctx.restore();
+}
+function sphere3(c,R,color,alpha){
+  var p=proj(c);if(!p)return;
+  var rs=Math.max(1.5,(R/p.z)*focal);
+  var g=ctx.createRadialGradient(p.x-rs*0.34,p.y-rs*0.36,rs*0.04,p.x,p.y,rs);
+  g.addColorStop(0,shade(color,0.62));g.addColorStop(0.58,color);g.addColorStop(1,shade(color,-0.42));
+  ctx.save();ctx.globalAlpha=alpha===undefined?1:alpha;
+  ctx.beginPath();ctx.arc(p.x,p.y,rs,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();
+  ctx.globalAlpha=1;ctx.strokeStyle=shade(color,-0.25);ctx.lineWidth=1.2;ctx.stroke();
+  // 光晕
+  var hg=ctx.createRadialGradient(p.x,p.y,rs*0.6,p.x,p.y,rs*2.8);
+  hg.addColorStop(0,color+'66');hg.addColorStop(1,color+'00');
+  ctx.globalAlpha=0.55;ctx.beginPath();ctx.arc(p.x,p.y,rs*2.8,0,Math.PI*2);
+  ctx.fillStyle=hg;ctx.fill();ctx.restore();
+}
+function label3(P,text,color,dx,dy){
+  var p=proj(P);if(!p)return;
+  ctx.save();ctx.font='bold 14px "Microsoft YaHei",sans-serif';
+  ctx.textAlign='left';ctx.textBaseline='middle';
+  ctx.lineWidth=3.6;ctx.strokeStyle='rgba(236,244,255,0.95)';
+  ctx.strokeText(text,p.x+(dx||10),p.y+(dy||0));
+  ctx.fillStyle=color;ctx.fillText(text,p.x+(dx||10),p.y+(dy||0));
+  ctx.restore();
+}
+
+/* ============ 3. 场源与电场 / 电势 ============ */
+function seedSphere(n,r,c){
+  var out=[],ga=Math.PI*(3-Math.sqrt(5));
+  for(var i=0;i<n;i++){
+    var y=1-(i/(n-1))*2;
+    var rad=Math.sqrt(Math.max(0,1-y*y));
+    var th=ga*i;
+    out.push(add(c,V(r*Math.cos(th)*rad,r*y,r*Math.sin(th)*rad)));
+  }
+  return out;
+}
+function seedGrid(n,half,y){
+  var out=[];
+  for(var i=0;i<n;i++)for(var j=0;j<n;j++){
+    out.push(V(-half+2*half*i/(n-1),y,-half+2*half*j/(n-1)));
+  }
+  return out;
+}
+function plateSources(y,sign){
+  var arr=[],n=9,half=1.8,q=sign*0.026;
+  for(var i=0;i<n;i++)for(var j=0;j<n;j++){
+    arr.push({p:V(-half+2*half*i/(n-1),y,-half+2*half*j/(n-1)),q:q});
+  }
+  return arr;
+}
+function potential(src,p){
+  var s=0;
+  for(var i=0;i<src.length;i++){
+    var o=src[i],dx=p.x-o.p.x,dy=p.y-o.p.y,dz=p.z-o.p.z;
+    var r2=dx*dx+dy*dy+dz*dz;
+    if(r2<0.018)r2=0.018;
+    s+=o.q/Math.sqrt(r2);
+  }
+  return s;
+}
+function fieldAt(src,p){
+  var ex=0,ey=0,ez=0;
+  for(var i=0;i<src.length;i++){
+    var o=src[i],dx=p.x-o.p.x,dy=p.y-o.p.y,dz=p.z-o.p.z;
+    var r2=dx*dx+dy*dy+dz*dz;
+    if(r2<0.018)r2=0.018;
+    var f=o.q/(r2*Math.sqrt(r2));
+    ex+=dx*f;ey+=dy*f;ez+=dz*f;
+  }
+  return V(ex,ey,ez);
+}
+
+/* ============ 4. 六个模型 ============ */
+var MODELS=[
+  {
+    name:'正点电荷',
+    tip:'电场线从<em>正电荷</em>出发伸向无穷远，呈径向放射状；等势面是以电荷为球心的<em>同心球面</em>。越靠近电荷，等势面越密、场强越大；电场线处处与等势面垂直。',
+    setup:function(){
+      return {
+        src:[{p:V(0,0,0),q:1}],
+        seeds:seedSphere(14,0.22,V(0,0,0)),
+        levels:[2.0,1.18,0.83,0.625,0.5],
+        axis:'x',sMin:-2.2,sMax:2.2,
+        bound:6.3,objects:[{type:'charge',p:V(0,0,0),q:1,lab:'+Q'}]
+      };
+    }
+  },
+  {
+    name:'负点电荷',
+    tip:'电场线从无穷远<em>汇聚到负电荷</em>，方向指向电荷；等势面仍为同心球面，但<em>电势为负</em>，越靠近电荷电势越低。场线箭头方向与正电荷情形恰好相反。',
+    setup:function(){
+      return {
+        src:[{p:V(0,0,0),q:-1}],
+        // 与正电荷同构：种子贴着电荷表面，沿 −E 反向积分到画面边界，
+        // 再把点序倒过来 → 线的形状与正电荷完全对称，箭头方向自然向内
+        seeds:seedSphere(14,0.22,V(0,0,0)),
+        levels:[-2.0,-1.18,-0.83,-0.625,-0.5],
+        axis:'x',sMin:-2.2,sMax:2.2,
+        bound:6.3,reverse:true,
+        objects:[{type:'charge',p:V(0,0,0),q:-1,lab:'-Q'}]
+      };
+    }
+  },
+  {
+    name:'等量异种电荷',
+    tip:'电场线从<em>正电荷出发、终止于负电荷</em>。两电荷连线的<em>中垂面电势处处为零</em>（绿色平面），是一个等势面；中垂面上场强方向都与两电荷连线平行，且<em>从中点向两侧单调减小</em>，中点是该面上场强最大处。',
+    setup:function(){
+      return {
+        src:[{p:V(-1.45,0,0),q:1},{p:V(1.45,0,0),q:-1}],
+        seeds:seedSphere(18,0.20,V(-1.45,0,0)),
+        levels:[1.75,1.15,0.72,-1.75,-1.15,-0.72],
+        axis:'x',sMin:-3.0,sMax:3.0,
+        zeroPlane:true,bound:6.0,
+        objects:[
+          {type:'charge',p:V(-1.45,0,0),q:1,lab:'+Q'},
+          {type:'charge',p:V(1.45,0,0),q:-1,lab:'-Q'}
+        ]
+      };
+    }
+  },
+  {
+    name:'等量同种正电荷',
+    tip:'两电荷连线<em>中点场强为零，但电势不为零</em>。电场线从两个正电荷分别发出、彼此排斥互不相接；沿中垂线由中点向外，电势单调降低，场强<em>先增大后减小</em>。',
+    setup:function(){
+      return {
+        src:[{p:V(-1.45,0,0),q:1},{p:V(1.45,0,0),q:1}],
+        seeds:seedSphere(12,0.20,V(-1.45,0,0)).concat(seedSphere(12,0.20,V(1.45,0,0))),
+        levels:[3.0,2.0,1.4,1.1,0.9],
+        axis:'x',sMin:-3.3,sMax:3.3,
+        bound:6.0,
+        objects:[
+          {type:'charge',p:V(-1.45,0,0),q:1,lab:'+Q'},
+          {type:'charge',p:V(1.45,0,0),q:1,lab:'+Q'}
+        ]
+      };
+    }
+  },
+  {
+    name:'平行板匀强电场',
+    tip:'两极板间（远离边缘）电场近似<em>匀强</em>：电场线平行等距、由正极板指向负极板；等势面是<em>平行于极板的一族平面</em>，等电势差的等势面间距相等。边缘处场线弯曲，出现边缘效应。',
+    setup:function(){
+      var src=plateSources(1.5,1).concat(plateSources(-1.5,-1));
+      return {
+        src:src,
+        seeds:seedGrid(3,1.75,1.33),
+        levels:[],slices:[],
+        eqPlanes:[
+          {y:1.12,c:'rgb(178,80,50)',a:0.30},
+          {y:0.56,c:'rgb(206,126,84)',a:0.24},
+          {y:0,c:'rgb(56,142,96)',a:0.30},
+          {y:-0.56,c:'rgb(96,154,206)',a:0.24},
+          {y:-1.12,c:'rgb(52,110,172)',a:0.30}
+        ],
+        bound:5.6,stop:function(p){return p.y<-1.32;},
+        objects:[
+          {type:'plate',y:1.5,sign:1,lab:'+ 正极板'},
+          {type:'plate',y:-1.5,sign:-1,lab:'- 负极板'}
+        ]
+      };
+    }
+  },
+  {
+    name:'点电荷与接地导体板',
+    tip:'接地导体板是<em>等势体（V = 0）</em>，电场线必须<em>垂直</em>打到板面上。用<em>镜像法</em>：板后等距处放一个异号镜像电荷，板外区域的电场等同于实电荷与镜像电荷共同产生，与实测一致。',
+    setup:function(){
+      var real=V(0,1.7,0),img=V(0,-1.7,0);
+      return {
+        src:[{p:real,q:1},{p:img,q:-1}],
+        seeds:seedSphere(14,0.21,real),
+        levels:[2.0,1.3,0.9,0.68,0.52],
+        axis:'y',sMin:0.05,sMax:3.4,
+        bound:5.4,stop:function(p){return p.y<0.025;},
+        objects:[
+          {type:'conductor',y:0,lab:'接地导体板  V = 0'},
+          {type:'charge',p:real,q:1,lab:'+Q'},
+          {type:'ghost',p:img,q:-1,lab:'-Q′ 镜像电荷'}
+        ]
+      };
+    }
+  }
+];
+
+/* ============ 5. 场线积分 & 三维等值面 ============ */
+function traceLine(cfg,start){
+  var pts=[start],p=start,ds=0.068;
+  // reverse=true：逆着电场方向积分。
+  // 负电荷的电场指向中心，从电荷表面正向出发会立刻撞电荷、什么也画不出来；
+  // 所以改为从电荷表面沿 −E 向外积分到画面边界，再把点序倒过来 ——
+  // 这样线的形状与正电荷完全对称（同样从电荷延伸到边界），而箭头方向自然是向内的。
+  var sgn=cfg.reverse?-1:1;
+  for(var k=0;k<650;k++){
+    var e=fieldAt(cfg.src,p);
+    var el=Math.sqrt(dot(e,e));
+    if(el<1e-9)break;
+    p=add(p,mul(e,sgn*ds/el));
+    pts.push(p);
+    if(vlen(p)>cfg.bound)break;
+    if(cfg.stop&&cfg.stop(p))break;
+    var hit=false;
+    for(var i=0;i<cfg.src.length;i++){
+      var s=cfg.src[i];
+      if(s.q<0&&vlen(sub(p,s.p))<0.155){hit=true;break;}
+    }
+    if(hit)break;
+  }
+  if(cfg.reverse)pts.reverse();
+  return pts;
+}
+
+// 等势面配色：同色系五级色阶，内层深、外层浅
+function surfaceColor(lv,alpha,dim){
+  if(Math.abs(lv)<1e-9)return 'rgba(56,142,96,'+alpha+')';
+  var d=dim||0;
+  if(lv>0)return 'rgba('+Math.round(158+96*d)+','+Math.round(48+158*d)+','+Math.round(32+112*d)+','+alpha+')';
+  return 'rgba('+Math.round(32+90*d)+','+Math.round(88+116*d)+','+Math.round(150+84*d)+','+alpha+')';
+}
+
+/* ---- 旋转曲面求解 ----
+   除平行板外，六个模型的场源都落在同一条旋转轴上（模型1-4 绕 X 轴，模型6 绕 Y 轴），
+   电势只取决于「轴向坐标 s」和「到轴距离 ρ」，与绕轴方位角无关。
+   于是等势面 = 一条母线 ρ=f(s) 绕轴旋转：
+     · 母线上的每一点都用二分求根精确落在 V = lv 上（不是网格插值，故无台阶误差）；
+     · 旋转方向按解析圆弧细分，边缘是真正光滑的曲面，而不是离散网格的多边形。
+   物理内核完全不变：求的就是 V = lv 的等值集。 */
+var AXIS={
+  x:{a:V(1,0,0),e1:V(0,1,0),e2:V(0,0,1)},
+  y:{a:V(0,1,0),e1:V(1,0,0),e2:V(0,0,-1)}
+};
+function axisPoint(ax,s){return mul(ax.a,s);}
+function potRing(src,ax,s,rho){return potential(src,add(axisPoint(ax,s),mul(ax.e1,rho)));}
+// 沿轴扫描：找出 V(s,0) 越过 lv 的区间，母线只可能存在于这些区间上。
+// 区间端点用二分法精确求出 V(s,0)=lv 的根，保证母线端点严格落在等势面上。
+function levelSegments(src,ax,lv,sMin,sMax,N){
+  var segs=[],step=(sMax-sMin)/N;
+  function g(s){return potential(src,axisPoint(ax,s))-lv;}
+  function inside(v){return lv>0?v>=0:v<=0;}
+  var prevS=sMin,prevIn=inside(g(sMin)),open=prevIn?sMin:null;
+  for(var i=1;i<=N;i++){
+    var s=sMin+step*i,ins=inside(g(s));
+    if(ins!==prevIn){
+      // 二分求根：端点处 V(s,0)=lv
+      var lo=prevS,hi=s,glo=g(lo);
+      for(var k=0;k<50;k++){
+        var mid=(lo+hi)*0.5;
+        if((g(mid)>0)===(glo>0))lo=mid;else hi=mid;
+      }
+      var r=(lo+hi)*0.5;
+      if(ins)open=r;else{segs.push([open,r]);open=null;}
+    }
+    prevS=s;prevIn=ins;
+  }
+  if(open!==null)segs.push([open,sMax]);
+  return segs;
+}
+// 二分求母线半径：V(s,0) 在 lv 里侧，V(s,∞)→0 在外侧，必有唯一根
+function rhoAt(src,ax,s,lv,rhoMax){
+  var lo=0,hi=rhoMax;
+  var flo=potRing(src,ax,s,0)-lv,fhi=potRing(src,ax,s,rhoMax)-lv;
+  if(flo===0)return 0;
+  if((flo>0)===(fhi>0))return 0;
+  for(var k=0;k<52;k++){
+    var mid=(lo+hi)*0.5,fm=potRing(src,ax,s,mid)-lv;
+    if((fm>0)===(flo>0))lo=mid;else hi=mid;
+  }
+  return (lo+hi)*0.5;
+}
+function buildSurfaces(cfg){
+  var out=[];
+  if(!cfg.levels||!cfg.levels.length)return out;
+  var ax=AXIS[cfg.axis||'x'];
+  // 分辨率分工：
+  //   周向 NT 决定轮廓（剪影）折线的段数 —— 这是唯一肉眼可见的折线来源，
+  //   所以 NT 取高值（64），保证边缘完全光滑；
+  //   母线 NS 只影响曲面内部，而内部被半透明填充掩盖，看不出折线，故取低值（16）省开销。
+  //   顶点本身恒在等势面上（误差 1e-15），与分辨率无关。
+  var NS=cfg.ns||16,NT=cfg.nt||64;
+  var mx=0;for(var z=0;z<cfg.levels.length;z++)mx=Math.max(mx,Math.abs(cfg.levels[z]));
+  for(var li=0;li<cfg.levels.length;li++){
+    var lv=cfg.levels[li];
+    var segs=levelSegments(cfg.src,ax,lv,cfg.sMin,cfg.sMax,360);
+    for(var g=0;g<segs.length;g++){
+      var a=segs[g][0],b=segs[g][1];
+      if(b-a<1e-6)continue;
+      var rows=[],verts=[];
+      for(var i=0;i<=NS;i++){
+        var s=a+(b-a)*i/NS;
+        var rho=rhoAt(cfg.src,ax,s,lv,cfg.rhoMax||6);
+        if(!(rho>0))rho=0;
+        rows.push({s:s,rho:rho});
+      }
+      var NR=rows.length;
+      // 生成结构化网格顶点（世界坐标）
+      for(var i2=0;i2<NR;i2++){
+        var c=axisPoint(ax,rows[i2].s),r=rows[i2].rho;
+        for(var j=0;j<NT;j++){
+          var th=2*Math.PI*j/NT;
+          verts.push(add(c,add(mul(ax.e1,r*Math.cos(th)),mul(ax.e2,r*Math.sin(th)))));
+        }
+      }
+      /* 解析法线（关键修复）
+         旋转曲面在极点处 rho=0，周向 NT 个顶点全部重合于一点，
+         那一行的四边形退化成线段，叉积算出的法线是零向量或纯浮点噪声，
+         于是"这一行是正面还是背面"完全由舍入误差决定：
+           正电荷算出 rho=7.4e-9 → 恰好判成正面；
+           负电荷算出 rho=0     → 判成背面。
+         一旦极点行被判错：① 整行被背面剔除 → 极点附近挖出白洞；
+         ② 相邻纬线圈被误判成剪影边 → 多画出一圈圈多余的同心圆。
+         改为解析求法线：母线切向 T_s 与方位角切向 T_θ 叉乘，
+         极点处 T_θ→0 但 T_s 仍然有确定方向，法线总能取到，
+         且在整条母线上连续一致，不会随浮点噪声跳变。 */
+      var norms=new Array(verts.length);
+      for(var i3=0;i3<NR;i3++){
+        // 母线方向：中心差分；极点用单侧差分
+        var ip=Math.min(i3+1,NR-1),im=Math.max(i3-1,0);
+        var ds=rows[ip].s-rows[im].s,dr=rows[ip].rho-rows[im].rho;
+        // 母线上一点：轴向 + 径向。切向 T_s = 轴向*ds + 径向*dr
+        for(var j=0;j<NT;j++){
+          var th=2*Math.PI*j/NT;
+          var ct=Math.cos(th),st=Math.sin(th);
+          // 径向单位向量 r̂，及其方位角切向 θ̂ = e1*(-sinθ) + e2*(cosθ)
+          var rhat=add(mul(ax.e1,ct),mul(ax.e2,st));
+          var that=add(mul(ax.e1,-st),mul(ax.e2,ct));
+          // T_s = ds*â + dr*r̂   （â 为轴向单位向量）
+          var Ts=add(mul(ax.a,ds),mul(rhat,dr));
+          // 法线 N = T_θ × T_s，再按 rho>0 与轴向对齐定向（保证指向电势降低方向的外侧）
+          var N=cross(that,Ts);
+          if(vlen(N)<1e-12){
+            // 极点：T_θ 为零，退化为母线法线在子午面内的方向
+            N=add(mul(ax.a,-dr),mul(rhat,ds));
+          }
+          N=norm(N);
+          norms[i3*NT+j]=N;
+        }
+      }
+      // 四边形 → 三角形，并记录公共边（用于求真实剪影）
+      var quads=[],emap={},edges=[];
+      for(var i3=0;i3<NR-1;i3++){
+        for(var j2=0;j2<NT;j2++){
+          var j3=(j2+1)%NT;
+          var v0=i3*NT+j2,v1=i3*NT+j3,v2=(i3+1)*NT+j3,v3=(i3+1)*NT+j2;
+          var qi=quads.length;
+          quads.push([v0,v1,v2,v3]);
+          var ed=[[v0,v1],[v1,v2],[v2,v3],[v3,v0]];
+          for(var e=0;e<4;e++){
+            var p=ed[e][0],q=ed[e][1],key=p<q?(p+'_'+q):(q+'_'+p);
+            var slot=emap[key];
+            if(slot===undefined){slot=edges.length;emap[key]=slot;edges.push([p,q,qi,-1]);}
+            else if(edges[slot][3]<0)edges[slot][3]=qi;
+          }
+        }
+      }
+      // 越靠外的面越浅、越透明，五层叠加仍能看穿，不会糊成实心球
+      var dim=mx>0?1-Math.abs(lv)/mx:0;
+      out.push({lv:lv,rows:rows,verts:verts,quads:quads,edges:edges,norms:norms,nt:NT,nr:NR,
+                color:surfaceColor(lv,1,dim),alpha:0.34-0.24*dim,
+                edge:lv>0?'rgba(126,48,28,1)':'rgba(26,66,104,1)'});
+    }
+  }
+  return out;
+}
+
+var current=0,DATA=null;
+function rebuild(){
+  var cfg=MODELS[current].setup();
+  var lines=[];
+  for(var i=0;i<cfg.seeds.length;i++)lines.push(traceLine(cfg,cfg.seeds[i]));
+  DATA={cfg:cfg,lines:lines,surfaces:buildSurfaces(cfg)};
+  document.getElementById('tipText').innerHTML=MODELS[current].tip;
+  document.getElementById('hdrName').textContent=MODELS[current].name;
+  var cards=document.querySelectorAll('.mcard');
+  for(var k=0;k<cards.length;k++)cards[k].classList.toggle('on',k===current);
+  staticDirty=true;
+}
+
+/* ============ 6. 绘制 ============ */
+var UI={rot:true,line:true,eq:true,grid:true,speed:0.35};
+var stars=[];
+(function(){for(var i=0;i<60;i++)stars.push({x:Math.random(),y:Math.random(),a:0.08+Math.random()*0.22,r:1});})();
+
+function drawBackground(){
+  ctx.clearRect(0,0,W,H);
+}
+function drawGrid(){
+  if(!UI.grid)return;
+  var y=-2.95,a=-5,b=5;
+  for(var t=a;t<=b+1e-6;t+=0.8){
+    line3(V(t,y,a),V(t,y,b),'rgba(90,110,135,0.16)',1);
+    line3(V(a,y,t),V(b,y,t),'rgba(90,110,135,0.16)',1);
+  }
+  // 竖直中心轴
+  line3(V(0,-2.95,0),V(0,3.2,0),'rgba(90,110,135,0.28)',1);
+}
+function drawEquipotentials(){
+  if(!UI.eq)return;
+  for(var g=0;g<DATA.surfaces.length;g++){
+    var sf=DATA.surfaces[g];
+    // 投影所有顶点
+    var sp=new Array(sf.verts.length);
+    for(var i=0;i<sf.verts.length;i++){
+      var q=proj(sf.verts[i]);
+      sp[i]=q?{x:q.x,y:q.y}:null;
+    }
+    // 四边形按朝向剔除背面，只填正面。同朝向的正面片在同一个 path 里用
+    // nonzero 规则填充，得到的是并集而非逐片叠加 → 面内部绝对均匀，无斑驳，
+    // 也省掉了逐曲面全屏离屏合成（那才是真正的性能瓶颈）。
+    ctx.save();
+    ctx.beginPath();
+    var front=new Array(sf.quads.length),cnt=0;
+    for(var qi=0;qi<sf.quads.length;qi++){
+      var qd=sf.quads[qi];
+      var A=sf.verts[qd[0]],B=sf.verts[qd[1]],C=sf.verts[qd[2]],Dv=sf.verts[qd[3]];
+      // 用解析法线判定正反面（退化四边形的叉积在极点不可靠，见 buildSurfaces 注释）
+      var N=add(add(sf.norms[qd[0]],sf.norms[qd[1]]),add(sf.norms[qd[2]],sf.norms[qd[3]]));
+      var cen=mul(add(add(A,B),add(C,Dv)),0.25);
+      var face=dot(N,sub(camPos,cen))>0;
+      front[qi]=face;
+      if(!face)continue;
+      var a=sp[qd[0]],b=sp[qd[1]],c=sp[qd[2]],d=sp[qd[3]];
+      if(!a||!b||!c||!d)continue;
+      ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath();
+      cnt++;
+    }
+    if(cnt){
+      ctx.globalAlpha=sf.alpha;
+      ctx.fillStyle=sf.color;ctx.fill();
+    }
+    // 剪影描边：相邻两片正反相反的那条公共边，就是曲面的真实轮廓
+    ctx.beginPath();
+    var en=0;
+    for(var ei=0;ei<sf.edges.length;ei++){
+      var ed=sf.edges[ei];
+      if(ed[3]<0)continue;
+      if(front[ed[2]]===front[ed[3]])continue;
+      var p1=sp[ed[0]],p2=sp[ed[1]];
+      if(!p1||!p2)continue;
+      ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);
+      en++;
+    }
+    if(en){
+      ctx.globalAlpha=0.55;
+      ctx.strokeStyle=sf.edge;ctx.lineWidth=1.2;
+      ctx.lineCap='round';ctx.lineJoin='round';
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // 等量异种：中垂面 x=0 是完整的零电势面，场线垂直穿过它。
+  // 画成绕 Y 轴的扁圆盘（旋转曲面），边缘光滑，与其它等势面风格一致。
+  if(DATA.cfg.zeroPlane){
+    var zh=1.95,NT2=72,rim=[],k;
+    for(k=0;k<NT2;k++){
+      var th=2*Math.PI*k/NT2;
+      var pt=proj(V(0,zh*Math.sin(th),zh*Math.cos(th)));
+      if(pt)rim.push({x:pt.x,y:pt.y});
+    }
+    if(rim.length>8){
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(rim[0].x,rim[0].y);
+      for(k=1;k<rim.length;k++)ctx.lineTo(rim[k].x,rim[k].y);
+      ctx.closePath();
+      ctx.globalAlpha=0.16;
+      ctx.fillStyle='rgba(56,142,96,1)';ctx.fill();
+      ctx.globalAlpha=0.55;
+      ctx.strokeStyle='rgba(46,118,78,1)';ctx.lineWidth=1.2;
+      ctx.lineJoin='round';ctx.stroke();
+      ctx.restore();
+    }
+  }
+  // 平行板：等势面是水平平面（无限大，取有限圆盘示意），边缘画成光滑椭圆
+  var planes=DATA.cfg.eqPlanes;
+  if(planes&&planes.length){
+    for(var p=0;p<planes.length;p++){
+      var pl=planes[p],h=2.25,NT3=72,rim2=[],k3;
+      for(k3=0;k3<NT3;k3++){
+        var th3=2*Math.PI*k3/NT3;
+        var pt3=proj(V(h*Math.cos(th3),pl.y,h*Math.sin(th3)));
+        if(pt3)rim2.push({x:pt3.x,y:pt3.y});
+      }
+      if(rim2.length<8)continue;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(rim2[0].x,rim2[0].y);
+      for(k3=1;k3<rim2.length;k3++)ctx.lineTo(rim2[k3].x,rim2[k3].y);
+      ctx.closePath();
+      ctx.globalAlpha=pl.a;
+      ctx.fillStyle=pl.c;ctx.fill();
+      ctx.globalAlpha=Math.min(1,pl.a*1.9);
+      ctx.strokeStyle=pl.c;ctx.lineWidth=1.1;
+      ctx.lineJoin='round';ctx.stroke();
+      ctx.restore();
+    }
+  }
+}
+function chargeMark(p,q){
+  var s=proj(p);if(!s)return;
+  var r=Math.max(8,Math.min(17,0.19/s.z*focal));
+  ctx.save();
+  ctx.beginPath();ctx.arc(s.x,s.y,r,0,Math.PI*2);
+  ctx.fillStyle='#ffffff';ctx.fill();
+  ctx.strokeStyle=q>0?'#c04f33':'#2f6ea8';ctx.lineWidth=2.2;ctx.stroke();
+  ctx.fillStyle=q>0?'#c04f33':'#2f6ea8';
+  ctx.font='bold '+Math.round(r*1.35)+'px Arial,sans-serif';
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(q>0?'+':'\u2212',s.x,s.y+0.5);
+  ctx.restore();
+}
+function drawBodies(){
+  var objs=DATA.cfg.objects;
+  for(var i=0;i<objs.length;i++){
+    var o=objs[i];
+    if(o.type==='charge'){
+      chargeMark(o.p,o.q);
+    }else if(o.type==='plate'){
+      var h=1.88,c=o.sign>0?'rgba(190,88,56,0.72)':'rgba(58,118,178,0.72)';
+      quad3([V(-h,o.y,-h),V(h,o.y,-h),V(h,o.y,h),V(-h,o.y,h)],c,c,0.22);
+      for(var t=-h;t<=h+1e-6;t+=0.55){
+        line3(V(t,o.y,-h),V(t,o.y,h),c,0.85);
+        line3(V(-h,o.y,t),V(h,o.y,t),c,0.85);
+      }
+    }else if(o.type==='conductor'){
+      var hh=4.8;
+      quad3([V(-hh,o.y,-hh),V(hh,o.y,-hh),V(hh,o.y,hh),V(-hh,o.y,hh)],'rgba(190,205,222,0.35)','rgba(130,150,175,0.70)',0.22);
+      for(var u=-hh;u<=hh+1e-6;u+=1.2){
+        line3(V(u,o.y,-hh),V(u,o.y,hh),'rgba(100,118,140,0.30)',0.9);
+        line3(V(-hh,o.y,u),V(hh,o.y,u),'rgba(100,118,140,0.30)',0.9);
+      }
+    }else if(o.type==='ghost'){
+      var pp=proj(o.p);if(!pp)return;
+      ctx.save();
+      ctx.setLineDash([4,4]);
+      ctx.beginPath();ctx.arc(pp.x,pp.y,9,0,Math.PI*2);
+      ctx.strokeStyle='rgba(90,110,135,0.65)';ctx.lineWidth=1.3;ctx.stroke();
+      ctx.setLineDash([]);ctx.restore();
+    }
+  }
+}
+function drawLabels(){
+  var objs=DATA.cfg.objects;
+  for(var i=0;i<objs.length;i++){
+    var o=objs[i];
+    if(o.type==='charge') label3(o.p,o.lab,o.q>0?'#b34a2c':'#215e96',20,-19);
+    else if(o.type==='plate') label3(V(-1.88,o.y,1.88),o.lab,o.sign>0?'#b34a2c':'#215e96',8,-16);
+    else if(o.type==='conductor') label3(V(-2.2,o.y,2.6),o.lab,'#4a5b70',8,-16);
+    else if(o.type==='ghost') label3(o.p,o.lab,'#6b7c92',12,12);
+  }
+}
+function fieldArrow(line,frac,color){
+  var k=Math.round(frac*(line.length-1));
+  var ia=Math.max(0,k-2),ib=Math.min(line.length-1,k+2);
+  var a=proj(line[ia]),b=proj(line[ib]);
+  if(!a||!b)return;
+  var dx=b.x-a.x,dy=b.y-a.y,L=Math.sqrt(dx*dx+dy*dy);
+  if(L<3)return;
+  var ux=dx/L,uy=dy/L,px=-uy,py=ux,s=7;
+  ctx.beginPath();ctx.moveTo(b.x,b.y);
+  ctx.lineTo(b.x-ux*s+px*s*0.42,b.y-uy*s+py*s*0.42);
+  ctx.lineTo(b.x-ux*s-px*s*0.42,b.y-uy*s-py*s*0.42);
+  ctx.closePath();ctx.fillStyle=color;ctx.fill();
+}
+function drawLines(){
+  if(!UI.line)return;
+  var L=DATA.lines,n=L.length;
+  for(var i=0;i<n;i++){
+    var line=L[i];
+    if(line.length<2)continue;
+    var pts=[],zsum=0;
+    for(var k=0;k<line.length;k+=2){
+      var s=proj(line[k]);
+      if(s){pts.push(s);zsum+=s.z;}
+    }
+    if(pts.length<2)continue;
+    var zavg=zsum/pts.length;
+    var depth=Math.max(0.45,Math.min(1,(cam.dist+3.4-zavg)/6.2));
+    ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);
+    for(var q=1;q<pts.length;q++)ctx.lineTo(pts[q].x,pts[q].y);
+    ctx.strokeStyle='rgba(35,58,92,'+(0.86*depth).toFixed(3)+')';
+    ctx.lineWidth=1.7;ctx.stroke();
+    var ac='rgba(35,58,92,'+(0.92*depth).toFixed(3)+')';
+    fieldArrow(line,0.30,ac);fieldArrow(line,0.68,ac);
+  }
+}
+function drawCompass(){
+  var ox=W-58,oy=H-190,s=30;
+  var axes=[[V(1,0,0),'X','#b34a2c'],[V(0,1,0),'Y','#388e60'],[V(0,0,1),'Z','#3a76b2']];
+  for(var i=0;i<3;i++){
+    var A=proj(V(0,0,0));
+    var B=proj(mul(axes[i][0],s/focal*cam.dist*1.0));
+    // 直接屏幕方向，固定位置
+    var v=axes[i][0];
+    var sx=(dot(v,camR))*s, sy=-(dot(v,camU))*s;
+    ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(ox+sx,oy+sy);
+    ctx.strokeStyle=axes[i][2];ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle=axes[i][2];ctx.font='bold 12px Microsoft YaHei';
+    ctx.fillText(axes[i][1],ox+sx+4,oy+sy+4);
+  }
+}
+function drawStatic(){
+  var save=ctx;ctx=cctx;
+  drawBackground();
+  drawGrid();
+  drawEquipotentials();
+  drawBodies();
+  drawLines();
+  drawLabels();
+  drawCompass();
+  ctx=save;
+  cacheAz=cam.az;cacheEl=cam.el;cacheDist=cam.dist;
+}
+
+/* ============ 7. 交互 ============ */
+var dragging=false,lastX=0,lastY=0;
+cv.addEventListener('mousedown',function(e){dragging=true;lastX=e.clientX;lastY=e.clientY;});
+window.addEventListener('mouseup',function(){dragging=false;});
+window.addEventListener('mousemove',function(e){
+  if(!dragging)return;
+  cam.az-=(e.clientX-lastX)*0.007;
+  cam.el+=(e.clientY-lastY)*0.007;
+  cam.el=Math.max(-0.42,Math.min(1.42,cam.el));
+  lastX=e.clientX;lastY=e.clientY;
+});
+cv.addEventListener('wheel',function(e){
+  e.preventDefault();
+  cam.dist=Math.max(4.2,Math.min(22,cam.dist+e.deltaY*0.012));
+},{passive:false});
+// 触摸
+cv.addEventListener('touchstart',function(e){if(e.touches.length){dragging=true;lastX=e.touches[0].clientX;lastY=e.touches[0].clientY;}},{passive:true});
+cv.addEventListener('touchmove',function(e){
+  if(!dragging||!e.touches.length)return;
+  var x=e.touches[0].clientX,y=e.touches[0].clientY;
+  cam.az-=(x-lastX)*0.008;cam.el=Math.max(-0.42,Math.min(1.42,cam.el+(y-lastY)*0.008));
+  lastX=x;lastY=y;e.preventDefault();
+},{passive:false});
+cv.addEventListener('touchend',function(){dragging=false;});
+
+function bind(id,key){
+  document.getElementById(id).addEventListener('change',function(e){UI[key]=e.target.checked;staticDirty=true;});
+}
+bind('cbRot','rot');bind('cbLine','line');bind('cbEq','eq');bind('cbGrid','grid');
+document.getElementById('rRot').addEventListener('input',function(e){
+  UI.speed=parseFloat(e.target.value);
+  document.getElementById('vRot').textContent=UI.speed.toFixed(2);
+});
+function setView(az,el,dist){cam.az=az;cam.el=el;cam.dist=dist;staticDirty=true;}
+document.getElementById('bView').onclick=function(){setView(0.82,0.34,10.6);};
+document.getElementById('bTop').onclick=function(){setView(0,1.40,11.4);};
+document.getElementById('bFront').onclick=function(){setView(0,0.02,10.8);};
+document.getElementById('bNext').onclick=function(){current=(current+1)%MODELS.length;rebuild();};
+var cards=document.querySelectorAll('.mcard');
+for(var ci=0;ci<cards.length;ci++){
+  cards[ci].addEventListener('click',function(){current=parseInt(this.getAttribute('data-i'),10);rebuild();});
+}
+
+/* ============ 8. 启动 ============ */
+var hm=(location.hash.match(/m=(\d+)/)||[])[1];
+if(hm!==undefined&&+hm>=0&&+hm<MODELS.length)current=+hm;
+var hr=(location.hash.match(/rot=0/)||[])[0];
+if(hr){UI.rot=false;document.getElementById('cbRot').checked=false;}
+resize();
+updCam();
+rebuild();
+var lastT=performance.now();
+function animate(now){
+  var dt=Math.min(0.05,(now-lastT)/1000);lastT=now;
+  if(UI.rot&&!dragging)cam.az+=dt*UI.speed;
+  updCam();
+  frameNo++;
+  var moved=Math.abs(cam.az-cacheAz)+Math.abs(cam.el-cacheEl)+Math.abs(cam.dist-cacheDist)>1e-6;
+  // 自动旋转时静态层每 3 帧更新一次（慢速旋转看不出跳变）；拖拽和切换时立即更新
+  if(staticDirty||(moved&&(dragging||frameNo%3===0))){drawStatic();staticDirty=false;}
+  ctx.clearRect(0,0,W,H);
+  ctx.drawImage(cache,0,0,W,H);
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
